@@ -6,6 +6,8 @@ using System.Threading;
 class Program
 {
     static Random rand = new Random();
+
+    // Control de ejecucion de la simulación
     static bool simulacionActiva = true;
 
     static void Main()
@@ -21,7 +23,6 @@ class Program
         Console.Write("Ingrese la desviación estándar del tiempo de viaje: ");
         double sigmaTiempoViaje = double.Parse(Console.ReadLine());
 
-        // Inicializar variables
         int estacion1Pasajeros = 0;
         int estacion2Pasajeros = 0;
         int pasajerosEnBus = 0;
@@ -35,10 +36,10 @@ class Program
         List<int> historialEspera1 = new List<int>();
         List<int> historialEspera2 = new List<int>();
 
-        DateTime horaActual = DateTime.Today.AddHours(6);
+        DateTime horaActual = DateTime.Today.AddHours(6); // Hora inicial 6:00 AM
         int ciclo = 0;
 
-        // Hilo para detectar parada del usuario
+        // --- Hilo secundario para control del usuario ---
         Thread hiloControl = new Thread(ControlarSimulacion);
         hiloControl.Start();
 
@@ -51,21 +52,22 @@ class Program
             Console.WriteLine($"CICLO {ciclo} - Hora: {horaActual:HH:mm}");
             Console.WriteLine($"═══════════════════════════════════════════════════");
 
-            Console.WriteLine($"\n--- ESTACIÓN 1 ---");
+            // ======= ESTACION 1 =======
+            Console.WriteLine("\n--- ESTACIÓN 1 ---");
 
-            // 1. Personas que llegan a la estación
-            int llegadasEst1 = Poisson(15); // Promedio 15 personas por ciclo
+            // Llegadas de pasajeros
+            int llegadasEst1 = Poisson(15);
             estacion1Pasajeros += llegadasEst1;
             Console.WriteLine($"[LLEGADAS] {llegadasEst1} personas llegaron a Estación 1");
             Console.WriteLine($"[ESPERA] Total esperando en Estación 1: {estacion1Pasajeros}");
 
-            // 7. Personas que se van por no esperar
+            // Desercion (personas que se van por esperar mucho)
             int seVanEst1 = (int)(estacion1Pasajeros * 0.2);
             estacion1Pasajeros -= seVanEst1;
             totalSeFueronEst1 += seVanEst1;
             Console.WriteLine($"[DESISTEN] {seVanEst1} personas se fueron por la espera");
 
-            // Procesar estación 1
+            // Procesamiento de la estacion
             var resultadoEst1 = ProcesarEstacion("Estación 1", estacion1Pasajeros, pasajerosEnBus, capacidadBus);
             pasajerosEnBus = resultadoEst1.pasajerosEnBus;
             estacion1Pasajeros = resultadoEst1.pasajerosEnEspera;
@@ -74,29 +76,30 @@ class Program
 
             historialEspera1.Add(estacion1Pasajeros);
 
-            // 6. Tiempo de recorrido a estación 2
-            double tiempoViaje1 = Math.Max(1, mediaTiempoViaje + sigmaTiempoViaje * (rand.NextDouble() - 0.5));
+            // Tiempo de viaje a estacion 2
+            double tiempoViaje1 = CalcularTiempoViaje(mediaTiempoViaje, sigmaTiempoViaje);
             Console.WriteLine($"\n[VIAJE] Tiempo de recorrido a Estación 2: {tiempoViaje1:F1} minutos");
             horaActual = horaActual.AddMinutes(tiempoViaje1);
-            Thread.Sleep(1000);
+            Thread.Sleep(1000); // Pequeña pausa visual
 
             if (!simulacionActiva) break;
 
-            Console.WriteLine($"\n--- ESTACIÓN 2 ---");
+            // ======= ESTACIÓN 2 =======
+            Console.WriteLine("\n--- ESTACIÓN 2 ---");
 
-            // 1. Personas que llegan a la estación
-            int llegadasEst2 = Poisson(12); // Promedio 12 personas por ciclo
+            // Llegadas de pasajeros
+            int llegadasEst2 = Poisson(12);
             estacion2Pasajeros += llegadasEst2;
             Console.WriteLine($"[LLEGADAS] {llegadasEst2} personas llegaron a Estación 2");
             Console.WriteLine($"[ESPERA] Total esperando en Estación 2: {estacion2Pasajeros}");
 
-            // 7. Personas que se van por no esperar
+            // Desercion
             int seVanEst2 = (int)(estacion2Pasajeros * 0.2);
             estacion2Pasajeros -= seVanEst2;
             totalSeFueronEst2 += seVanEst2;
             Console.WriteLine($"[DESISTEN] {seVanEst2} personas se fueron por la espera");
 
-            // Procesar estación 2
+            // Procesamiento de la estacion
             var resultadoEst2 = ProcesarEstacion("Estación 2", estacion2Pasajeros, pasajerosEnBus, capacidadBus);
             pasajerosEnBus = resultadoEst2.pasajerosEnBus;
             estacion2Pasajeros = resultadoEst2.pasajerosEnEspera;
@@ -105,17 +108,16 @@ class Program
 
             historialEspera2.Add(estacion2Pasajeros);
 
-            // 5. Personas que se quedan montadas
+            // Pasajeros que permanecen en el bus
             Console.WriteLine($"[MONTADAS] {pasajerosEnBus} personas continúan en el autobús");
 
-            // 6. Tiempo de recorrido a estación 1
-            double tiempoViaje2 = Math.Max(1, mediaTiempoViaje + sigmaTiempoViaje * (rand.NextDouble() - 0.5));
+            // Tiempo de viaje a estación 1
+            double tiempoViaje2 = CalcularTiempoViaje(mediaTiempoViaje, sigmaTiempoViaje);
             Console.WriteLine($"\n[VIAJE] Tiempo de recorrido a Estación 1: {tiempoViaje2:F1} minutos");
             horaActual = horaActual.AddMinutes(tiempoViaje2);
             Thread.Sleep(1000);
         }
 
-        // Mostrar estadísticas finales
         MostrarEstadisticasFinales(
             historialEspera1, historialEspera2,
             totalMontadosEst1, totalMontadosEst2,
@@ -148,18 +150,18 @@ class Program
     {
         Console.WriteLine($"\n[PROCESANDO {estacion.ToUpper()}]");
 
-        // 4. Personas que bajan
+        // Pasajeros que bajan (aleatorio)
         int pasajerosBajan = rand.Next(0, pasajerosEnBus + 1);
         pasajerosEnBus -= pasajerosBajan;
         Console.WriteLine($"[BAJAN] {pasajerosBajan} pasajeros bajaron del autobús");
 
-        // 3. Personas que se montan
+        // Pasajeros que suben (hasta llenar el bus)
         int espacioDisponible = capacidadBus - pasajerosEnBus;
         int pasajerosSuben = Math.Min(espacioDisponible, pasajerosEnEspera);
         pasajerosEnBus += pasajerosSuben;
         pasajerosEnEspera -= pasajerosSuben;
 
-        Console.WriteLine($"[SUBIEN] {pasajerosSuben} pasajeros subieron al autobús");
+        Console.WriteLine($"[SUBEN] {pasajerosSuben} pasajeros subieron al autobús");
         Console.WriteLine($"[ESPERA] Quedan {pasajerosEnEspera} personas esperando en {estacion}");
         Console.WriteLine($"[BUS] Total en autobús: {pasajerosEnBus}/{capacidadBus}");
 
@@ -171,12 +173,22 @@ class Program
         double L = Math.Exp(-lambda);
         int k = 0;
         double p = 1.0;
+
         do
         {
             k++;
             p *= rand.NextDouble();
         } while (p > L);
+
         return k - 1;
+    }
+
+    static double CalcularTiempoViaje(double media, double sigma)
+    {
+        // Se usa una distribucion normal aproximada
+        double variacion = sigma * (rand.NextDouble() - 0.5);
+        double tiempo = Math.Max(1, media + variacion);
+        return tiempo;
     }
 
     static void MostrarEstadisticasFinales(
@@ -187,10 +199,10 @@ class Program
         int capacidadBus)
     {
         Console.WriteLine("\n" + new string('=', 60));
-        Console.WriteLine("           ESTADÍSTICAS FINALES DE LA SIMULACIÓN");
+        Console.WriteLine("           ESTADISTICAS FINALES DE LA SIMULACIÓN");
         Console.WriteLine(new string('=', 60));
 
-        Console.WriteLine("\n--- PASAJEROS POR ESTACIÓN ---");
+        Console.WriteLine("\n--- PASAJEROS POR ESTACION ---");
         Console.WriteLine($"Estación 1 - Montados: {montados1}, Bajados: {bajados1}, Desistieron: {seFueron1}");
         Console.WriteLine($"Estación 2 - Montados: {montados2}, Bajados: {bajados2}, Desistieron: {seFueron2}");
 
@@ -198,7 +210,7 @@ class Program
         Console.WriteLine($"Estación 1: {espera1.Average():F1} personas en promedio");
         Console.WriteLine($"Estación 2: {espera2.Average():F1} personas en promedio");
 
-        Console.WriteLine("\n--- ANÁLISIS DE CAPACIDAD ---");
+        Console.WriteLine("\n--- ANALISIS DE CAPACIDAD ---");
         double maxEspera = Math.Max(espera1.Max(), espera2.Max());
         double asientosRecomendados = capacidadBus + (maxEspera * 0.3);
         Console.WriteLine($"Máxima espera observada: {maxEspera} personas");
@@ -209,7 +221,7 @@ class Program
         int totalDesistieron = seFueron1 + seFueron2;
         int totalUtilizados = montados1 + montados2;
         Console.WriteLine($"Personas que desistieron: {totalDesistieron}");
-        Console.WriteLine($"Tasa de deserción: {(double)totalDesistieron / (totalUtilizados + totalDesistieron):P1}");
+        Console.WriteLine($"Tasa de desercion: {(double)totalDesistieron / (totalUtilizados + totalDesistieron):P1}");
 
         Console.WriteLine("\n" + new string('=', 60));
     }
